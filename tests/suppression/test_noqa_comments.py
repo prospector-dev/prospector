@@ -1,4 +1,6 @@
+import tokenize
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -66,6 +68,19 @@ def test_incomplete_source_keeps_earlier_real_comments(source: str, diagnostic_l
     assert not ignore_file
     assert not ignore_lines
     assert {str(code) for code in messages[diagnostic_line]} == {"F401"}
+
+
+def test_tokenizer_syntax_error_keeps_earlier_real_comments(monkeypatch: pytest.MonkeyPatch) -> None:
+    def failing_generate_tokens(_readline: Any) -> Any:
+        yield tokenize.TokenInfo(tokenize.COMMENT, "# noqa: F401", (1, 10), (1, 22), "import os  # noqa: F401\n")
+        raise SyntaxError("invalid syntax")
+
+    monkeypatch.setattr(tokenize, "generate_tokens", failing_generate_tokens)
+
+    ignore_file, ignore_lines, messages = get_noqa_suppressions(["import os  # noqa: F401", "x = 1"])
+    assert not ignore_file
+    assert not ignore_lines
+    assert {str(code) for code in messages[1]} == {"F401"}
 
 
 @pytest.mark.parametrize(  # type: ignore[untyped-decorator]

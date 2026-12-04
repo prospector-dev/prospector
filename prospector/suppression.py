@@ -75,7 +75,7 @@ def _comment_tokens(file_contents: list[str]) -> list[tuple[int, str]]:
         for token in tokenize.generate_tokens(StringIO(source).readline):
             if token.type == tokenize.COMMENT:
                 comments.append((token.start[0], token.string))
-    except (tokenize.TokenError, IndentationError):
+    except (tokenize.TokenError, SyntaxError):
         # Invalid code may stop tokenization; keep comments already encountered.
         pass
     return comments
