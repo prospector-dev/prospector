@@ -23,8 +23,10 @@ a single coherent list of error suppression locations.
 from __future__ import annotations
 
 import re
+import tokenize
 import warnings
 from collections import defaultdict
+from io import StringIO
 from pathlib import Path
 
 from prospector import encoding
@@ -65,33 +67,44 @@ class Ignore:
         return hash((self.source, self.code))
 
 
-def get_noqa_suppressions(file_contents: list[str]) -> tuple[bool, set[int], dict[int, set[Ignore]]]:
-    """
-    Finds all pep8/flake8 suppression messages
+def _comment_tokens(file_contents: list[str]) -> list[tuple[int, str]]:
+    """Extract actual Python comments with their 1-indexed line numbers."""
+    source = "\n".join(line.rstrip("\r\n") for line in file_contents)
+    comments = []
+    try:
+        for token in tokenize.generate_tokens(StringIO(source).readline):
+            if token.type == tokenize.COMMENT:
+                comments.append((token.start[0], token.string))
+    except (tokenize.TokenError, SyntaxError):
+        # Invalid code may stop tokenization; keep comments already encountered.
+        pass
+    return comments
 
-    :param file_contents:
-        A list of file lines
-    :return:
-        A pair - the first is whether to ignore the whole file, the
-        second is a set of (0-indexed) line numbers to ignore.
-    """
+
+def _noqa_suppressions_from_comments(comments: list[tuple[int, str]]) -> tuple[bool, set[int], dict[int, set[Ignore]]]:
     ignore_whole_file = False
     ignore_lines = set()
     messages_to_ignore: dict[int, set[Ignore]] = defaultdict(set)
-    for line_number, line in enumerate(file_contents):
-        if _FLAKE8_IGNORE_FILE.search(line):
+
+    for line_number, comment in comments:
+        if _FLAKE8_IGNORE_FILE.search(comment):
             ignore_whole_file = True
-        if _PEP8_IGNORE_LINE.search(line):
-            ignore_lines.add(line_number + 1)
+        if _PEP8_IGNORE_LINE.search(comment):
+            ignore_lines.add(line_number)
         else:
-            noqa_match = PEP8_IGNORE_LINE_CODE.search(line)
+            noqa_match = PEP8_IGNORE_LINE_CODE.search(comment)
             if noqa_match:
                 prospector_ignore = noqa_match.group(1).strip().split(",")
                 prospector_ignore = [elem.strip() for elem in prospector_ignore]
                 for code in prospector_ignore:
-                    messages_to_ignore[line_number + 1].add(Ignore(None, code))
+                    messages_to_ignore[line_number].add(Ignore(None, code))
 
     return ignore_whole_file, ignore_lines, messages_to_ignore
+
+
+def get_noqa_suppressions(file_contents: list[str]) -> tuple[bool, set[int], dict[int, set[Ignore]]]:
+    """Find pep8/flake8 suppressions from the Python comments in file_contents."""
+    return _noqa_suppressions_from_comments(_comment_tokens(file_contents))
 
 
 def _parse_pylint_informational(
@@ -164,7 +177,8 @@ def get_suppressions(
             warnings.warn(f"{err.path}: {err.__cause__}", ImportWarning, stacklevel=2)
             continue
 
-        ignore_file, ignore_lines, file_messages_to_ignore = get_noqa_suppressions(file_contents)
+        comments = _comment_tokens(file_contents)
+        ignore_file, ignore_lines, file_messages_to_ignore = _noqa_suppressions_from_comments(comments)
         if ignore_file:
             paths_to_ignore.add(filepath)
         lines_to_ignore[filepath] |= ignore_lines
@@ -172,11 +186,11 @@ def get_suppressions(
             messages_to_ignore[filepath][line] |= codes_ignore
 
         if blending:
-            for line_number, line_content in enumerate(file_contents):
+            for line_number, comment in comments:
                 for tool_name, tool in tools.items():
-                    tool_ignores = tool.get_ignored_codes(line_content)
+                    tool_ignores = tool.get_ignored_codes(comment)
                     for tool_ignore, offset in tool_ignores:
-                        tools_ignore[filepath][line_number + 1 + offset].add(Ignore(tool_name, tool_ignore))
+                        tools_ignore[filepath][line_number + offset].add(Ignore(tool_name, tool_ignore))
 
     # Ignore the blending messages
     if blending:
