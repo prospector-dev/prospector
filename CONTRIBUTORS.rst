@@ -29,6 +29,7 @@ Contributors
 * Matt Seymour (`@mattseymour <https://github.com/mattseymour>`_)
 * Michael Tinsley (`@michaeltinsley <https://github.com/michaeltinsley>`_)
 * Michal Petrucha (`@koniiiik <https://github.com/koniiiik>`_)
+* Mohamed El mouhib (`@Mohamed-El-Mouhib <https://github.com/Mohamed-El-Mouhib>`_)
 * Phil Frost (`@bitglue <https://github.com/bitglue>`_)
 * Phil Jones (`@pgjones <https://github.com/pgjones>`_)
 * Pierre Sassoulas (`@Pierre-Sassoulas <https://github.com/Pierre-Sassoulas>`_)
