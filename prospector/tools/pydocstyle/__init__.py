@@ -11,7 +11,11 @@ if TYPE_CHECKING:
     from prospector.config import ProspectorConfig
 
 
-__all__ = ("PydocstyleTool",)
+__all__ = ("DEFAULT_DISABLED_CONFLICTING_CODES", "PydocstyleTool")
+
+# Mutually exclusive pairs in PEP 257 / pydocstyle: D203 vs D211, and D212 vs D213.
+# Match pydocstyle's default PEP 257 convention (D211 and D212) unless explicitly enabled.
+DEFAULT_DISABLED_CONFLICTING_CODES = ("D203", "D213")
 
 
 class PydocstyleTool(ToolBase):
@@ -21,7 +25,12 @@ class PydocstyleTool(ToolBase):
         self.ignore_codes: list[str] = []
 
     def configure(self, prospector_config: "ProspectorConfig", found_files: FileFinder) -> None:
-        self.ignore_codes = prospector_config.get_disabled_messages("pydocstyle")
+        disabled = set(prospector_config.get_disabled_messages("pydocstyle"))
+        enabled = set(prospector_config.get_enabled_messages("pydocstyle"))
+        for code in DEFAULT_DISABLED_CONFLICTING_CODES:
+            if code not in enabled:
+                disabled.add(code)
+        self.ignore_codes = sorted(disabled)
 
     def run(self, found_files: FileFinder) -> list[Message]:
         messages = []

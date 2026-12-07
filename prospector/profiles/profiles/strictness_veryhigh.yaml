@@ -38,6 +38,8 @@ pyroma:
 pydocstyle:
   disable:
     - D000
+    - D203
+    - D213
 
 mypy:
   options:
