@@ -405,6 +405,10 @@ def _load_and_merge(
             else:
                 data, inherit_list = _append_profiles("strictness_medium", profile_path, data, inherit_list)
 
+    # --test-warnings forces the test_warnings profile, which must win over the default exclusion of test files
+    if "test_warnings" in inherit_list:
+        inherit_list = [inherit for inherit in inherit_list if inherit != "no_test_warnings"]
+
     # Now we merge all of the values together, from 'right to left' (ie, from the
     # top of the inheritance tree to the bottom). This means that the lower down
     # values overwrite those from above, meaning that the initially provided profile

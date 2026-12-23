@@ -73,7 +73,15 @@ class ProspectorConfig:
                 if candidate not in candidates:
                     candidates.append(candidate)
 
-            return any(ignore.match(str(candidate)) for ignore in ignores for candidate in candidates)
+            # A path outside of the workdir stays absolute and is matched from
+            # the start, so that its parent directories do not count. Both
+            # separator styles are tried for the sake of Windows.
+            return any(
+                (ignore.match if candidate.is_absolute() else ignore.search)(name)
+                for ignore in ignores
+                for candidate in candidates
+                for name in (str(candidate), candidate.as_posix())
+            )
 
         return _filter
 
@@ -300,7 +308,7 @@ Search path: {search_path}, or in module 'prospector_profile_{module_name}'
                 ignores.append(re.compile(pattern))
 
         # Convert ignore paths into patterns
-        boundary = r"(^|/|\\)%s(/|\\|$)"
+        boundary = r"^%s(/|\\|$)"
         for ignore_path in config.ignore_paths + profile.ignore_paths:
             ignore_path = str(ignore_path)
             if ignore_path.endswith(("/", "\\")):

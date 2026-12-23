@@ -38,11 +38,33 @@ def test_symlinked_ignore_path(tmp_path: Path) -> None:
     assert exclusion_filter(tmp_path / "link" / "module.py")
 
 
+def test_ignore_patterns_are_searched_in_relative_path(tmp_path: Path) -> None:
+    """
+    'ignore-patterns' are searched for anywhere in the path, 'ignore-paths' start at the root.
+    See the section "Ignoring Paths and patterns" of docs/profiles.rst.
+    """
+    with patch_execution("-I", "(^|/)skip(/|$)", "-i", "docs", set_cwd=tmp_path):
+        exclusion_filter = ProspectorConfig().make_exclusion_filter()
+
+    assert exclusion_filter(tmp_path / "pkg" / "skip" / "module.py")
+    assert exclusion_filter(tmp_path / "docs" / "a.py")
+    assert not exclusion_filter(tmp_path / "pkg" / "docs" / "a.py")
+
+
+def test_test_warnings_flag_includes_test_files(tmp_path: Path) -> None:
+    for args, excluded in (((), True), (("-T",), False)):
+        with patch_execution(*args, set_cwd=tmp_path):
+            exclusion_filter = ProspectorConfig().make_exclusion_filter()
+
+        assert exclusion_filter(tmp_path / "tests" / "t.py") is excluded
+        assert exclusion_filter(tmp_path / "pkg" / "test_x.py") is excluded
+
+
 def test_determine_ignores_all_str() -> None:
     with patch_execution("-P", "prospector-str-ignores", set_cwd=Path(__file__).parent):
         config = ProspectorConfig()
     assert len(config.ignores) > 0
-    boundary = r"(^|/|\\)%s(/|\\|$)"
+    boundary = r"^%s(/|\\|$)"
     paths = ["2017", "2018"]
     for path in paths:
         compiled_ignored_path = re.compile(boundary % re.escape(path))
@@ -53,7 +75,7 @@ def test_determine_ignores_containing_int_values_wont_throw_attr_exc() -> None:
     with patch_execution("-P", "prospector-int-ignores", set_cwd=Path(__file__).parent):
         config = ProspectorConfig()
     assert len(config.ignores) > 0
-    boundary = r"(^|/|\\)%s(/|\\|$)"
+    boundary = r"^%s(/|\\|$)"
     paths = ["2017", "2018"]
     for path in paths:
         compiled_ignored_path = re.compile(boundary % re.escape(path))
