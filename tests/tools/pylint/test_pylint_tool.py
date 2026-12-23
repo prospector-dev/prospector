@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from prospector.config import ProspectorConfig
 from prospector.finder import FileFinder
-from prospector.message import Message
+from prospector.message import Location, Message
 from prospector.tools.pylint import PylintTool
 
 THIS_DIR = Path(__file__).parent
@@ -140,3 +140,14 @@ class TestPylintTool(TestCase):
         assert pylint_tool.get_ignored_codes("toto # pylint: disable-next=missing-docstring") == [
             ("missing-docstring", 1)
         ]
+
+    def test_combined_wildcard_import_message_names_the_imports(self) -> None:
+        # the message of pylint's unused-wildcard-import (W0614), with and without "(s)"
+        location = Location("path.py", "path", None, 1, 0)
+        for text in (
+            "Unused import(s) B and C from wildcard import of names",
+            "Unused import B and C from wildcard import of names",
+        ):
+            message = Message("pylint", "unused-wildcard-import", location, text)
+            combined = PylintTool().combine([message])
+            assert [m.message for m in combined] == ["Unused imports from wildcard import: B and C"]
