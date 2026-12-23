@@ -21,7 +21,7 @@ from prospector.tools.pylint.linter import ProspectorLinter
 if TYPE_CHECKING:
     from prospector.config import ProspectorConfig
 
-_UNUSED_WILDCARD_IMPORT_RE = re.compile(r"^Unused import(\(s\))? (.*) from wildcard import")
+_UNUSED_WILDCARD_IMPORT_RE = re.compile(r"^Unused import(?:\(s\))? (.*) from wildcard import")
 
 _IGNORE_RE = re.compile(r"#\s*pylint:\s*disable=([^#]*[^#\s])(\s*#.*)?$", re.IGNORECASE)
 _IGNORE_NEXT_RE = re.compile(r"#\s*pylint:\s*disable-next=([^#]*[^#\s])(\s*#.*)?$", re.IGNORECASE)
