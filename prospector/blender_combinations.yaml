@@ -13,6 +13,7 @@ combinations:
     - pylint: unused-import
     - pylint: W0611
     - ruff: F401
+    - vulture: unused-import
     - pyflakes: F401
 
   - # Syntax Error
@@ -33,6 +34,11 @@ combinations:
     - mypy: name-defined
     - ruff: F821
     - pyflakes: F821
+
+  - # Unreachable code
+    - pylint: unreachable
+    - pylint: W0101
+    - vulture: unreachable-code
 
   - # Unused variable
     - pylint: unused-variable

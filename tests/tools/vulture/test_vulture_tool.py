@@ -57,3 +57,13 @@ class TestVultureTool(TestCase):
         self.vulture_tool.configure(self.config, found_files)
         messages = self.vulture_tool.run(found_files)
         assert any(message.code in ["unused-variable", "unused-import"] for message in messages)
+
+    def test_vulture_reports_all_categories(self) -> None:
+        found_files = FileFinder(Path(__file__).parent / "testpath/unused_code.py")
+        self.vulture_tool.configure(self.config, found_files)
+        messages = self.vulture_tool.run(found_files)
+
+        codes = {message.code for message in messages}
+        assert {"unused-class", "unused-method", "unused-import", "unreachable-code"} <= codes, messages
+        # vulture's whitelist for unittest marks setUp as used
+        assert not any("setUp" in message.message for message in messages), messages
