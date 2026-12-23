@@ -60,29 +60,24 @@ class ProspectorVulture(Vulture):
                 self.scan(module_string, filename=module)
             except TypeError:
                 self.scan(module_string)
+        # With no paths, this only loads the whitelists that vulture ships for the imported modules.
+        super().scavenge([])
 
     def get_messages(self) -> list[Message]:
-        all_items = (
-            ("unused-function", "Unused function %s", self.unused_funcs),
-            ("unused-property", "Unused property %s", self.unused_props),
-            ("unused-variable", "Unused variable %s", self.unused_vars),
-            ("unused-attribute", "Unused attribute %s", self.unused_attrs),
-        )
-
         vulture_messages = []
-        for code, template, items in all_items:
-            for item in items:
-                if item.confidence < self._min_confidence:
-                    continue
-                try:
-                    filename = item.file
-                except AttributeError:
-                    filename = item.filename
-                lineno = item.lineno if hasattr(item, "lineno") else item.first_lineno
-                loc = Location(filename, None, None, lineno, -1)
-                message_text = template % item
-                message = Message("vulture", code, loc, message_text)
-                vulture_messages.append(message)
+        for item in self.get_unused_code():
+            if item.confidence < self._min_confidence:
+                continue
+            code = "unreachable-code" if item.typ == "unreachable_code" else f"unused-{item.typ}"
+            try:
+                filename = item.file
+            except AttributeError:
+                filename = item.filename
+            lineno = item.lineno if hasattr(item, "lineno") else item.first_lineno
+            loc = Location(filename, None, None, lineno, -1)
+            message_text = item.message[:1].upper() + item.message[1:]
+            message = Message("vulture", code, loc, message_text)
+            vulture_messages.append(message)
 
         return self._internal_messages + vulture_messages
 
