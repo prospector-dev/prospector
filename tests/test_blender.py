@@ -57,6 +57,28 @@ class TestBlendLine(TestCase):
         self._do_test((), ())
 
 
+def test_messages_of_one_tool_are_all_kept() -> None:
+    def _msg(source: str, code: str, text: str) -> Message:
+        return Message(source, code, Location("path.py", "path", None, 1, 0), text)
+
+    messages = [
+        _msg("s1", "s1c01", "Unused import os"),
+        _msg("s1", "s1c01", "Unused import sys"),
+        _msg("s2", "s2c12", "'os' imported but unused"),
+    ]
+
+    result = blender.blend_line(messages, [[("s1", "s1c01"), ("s2", "s2c12")]])
+
+    assert [msg.message for msg in result] == ["Unused import os", "Unused import sys"]
+
+
+def test_message_in_two_combinations_appears_once() -> None:
+    message = Message("s1", "s1c01", Location("path.py", "path", None, 1, 0), "Test Message")
+    combos = [[("s1", "s1c01"), ("s2", "s2c12")], [("s1", "s1c01"), ("s3", "s3c81")]]
+
+    assert blender.blend_line([message], combos) == [message]
+
+
 def test_multiple_lines() -> None:
     def _msg(source: str, code: str, line_number: int) -> Message:
         loc = Location("path.py", "path", None, line_number, 0)
