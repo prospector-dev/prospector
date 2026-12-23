@@ -63,12 +63,19 @@ def blend_line(messages: list[Message], blend_combos: list[list[tuple[str, str]]
                 (msg.source, msg.code),
             ),
         )
-        if blend_list[0] not in blended:
+        # All messages with the source and code of the first one are kept, as one tool
+        # can report several problems of the same kind on one line.
+        winner = (blend_list[0].source, blend_list[0].code)
+        for message in blend_list:
+            if (message.source, message.code) != winner:
+                continue
             # We may have already added this message if it represents
             # several messages in other tools which are not being run -
             # for example, pylint missing-docstring is blended with pydocstyle
             # D100, D101 and D102, but should not appear 3 times!
-            blended.append(blend_list[0])
+            # Compare identity, as Message equality ignores the message text.
+            if not any(message is other for other in blended):
+                blended.append(message)
 
         # Some messages from a tool point out an error that in another tool is handled by two
         # different errors or more. For example, pylint emits the same warning (multiple-statements)
@@ -76,8 +83,9 @@ def blend_line(messages: list[Message], blend_combos: list[list[tuple[str, str]]
         # and E702 for those cases respectively. In this case, the pylint error will not be 'blended' as
         # it will appear in two blend_lists. Therefore we mark anything not taken from the blend list
         # as "consumed" and then filter later, to avoid such cases.
-        for now_used in blend_list[1:]:
-            now_used.used = True  # type: ignore[attr-defined]
+        for now_used in blend_list:
+            if (now_used.source, now_used.code) != winner:
+                now_used.used = True  # type: ignore[attr-defined]
 
     return [m for m in blended if not getattr(m, "used", False)]
 
